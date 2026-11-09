@@ -272,20 +272,14 @@ function bcl_calculator_code(WP_POST $post, array $fields)
                 showCoachTab: <?php if (isset($fields['showcoachtab']) && $fields['showcoachtab']): echo "true";
                                 else: echo "false";
                                 endif; ?>,
-                defaultValues: {
-                    overheads: 510000,
-                    pricePerUnit: 1000,
-                    variableCostPerUnit: 350,
-                    pricePerUnitSlider: 1000,
-                    variableCostPerUnitSlider: 350,
-
-                    availableCash: 100000,
-                    monthlyExpense: 30000,
-                    monthlyIncome: 25000,
-                    loanAmount: 250000,
-                    interestRate: 6,
-                    loanTermYears: 5,
-                },
+                values: <?php
+                    echo "{";
+                    if(isset($fields['values'])){
+                        foreach($fields['values'] as $key => $value){
+                            echo $key.":".$value.",";
+                        }
+                    }
+                    echo "}"; ?>,
                 Intro: '<?php echo isset($fields['intro']) ? $fields['intro'] : 'Estimate how many units you need to sell to cover your overheads and achieve a target profit over a set time period.' ?>',
                 tab2Text: 'TestTab2Text',
                 tab3Text: 'TestTab3Text',
@@ -295,28 +289,22 @@ function bcl_calculator_code(WP_POST $post, array $fields)
                 singleColumnLayout: <?php if (isset($fields['singlecolumnlayout']) && $fields['singlecolumnlayout']): echo "true";
                                     else: echo "false";
                                     endif; ?>,
-                labelsFor: {
-                    overheads: 'Fixed costs (overheads)',
-                    pricePerUnit: 'Selling price per unit',
-                    variableCostPerUnit: 'Variable cost per unit',
-
-                    availableCash: 'Available cash',
-                    monthlyExpense: 'Monthly expense',
-                    monthlyIncome: 'Monthly income',
-                },
-                labels: {
-                    beHeadingTargets: 'Your targets and costs',
-                    beHeadingSales: 'Sales',
-                    bePriceExplanation: 'You can type an amount or use the slider to see how changes in your price per unit affect the result.',
-                    beVariableExplanation: 'Use this to explore how higher or lower unit costs change the number of units you need to sell.',
-                    calculateBreakEven: 'Calculate break-even',
-                    beResultHeading: 'Total units to sell',
-                    beLabelTotalSales: 'Total sales required',
-
-                    bdHeadingPosition: 'Your cash position',
-                    calculateBurnDown: 'Calculate cash burn',
-                    bdResultHeading: 'Your cash zero date',
-                },
+                labelsfor: <?php
+                    echo "{";
+                    if(isset($fields['labelsfor'])){
+                        foreach($fields['labelsfor'] as $key => $value){
+                            echo $key.":".$value.",";
+                        }
+                    }
+                    echo "}"; ?>,
+                labels: <?php
+                    echo "{";
+                    if(isset($fields['labels'])){
+                        foreach($fields['labels'] as $key => $value){
+                            echo $key.":".$value.",";
+                        }
+                    }
+                    echo "}"; ?>,
                 noCashMessage: 'Enter your available cash to estimate when you could run out of money.',
                 noBurnMessage: 'Your income is at least equal to your monthly expenses, so this simple cash burn calculation does not show a cash zero date.',
                 zeroDateSummary: "The cash zero date is an estimate of when you could run out of money based on today's available cash and your monthly net burn. To move this date, look for ways to increase income, reduce expenses, or increase available cash by collecting receivables, raising capital or securing funding.",
@@ -934,12 +922,24 @@ function bcl_get_user_content_settings($user_id, $content_id)
     $settings = array(
         'currencyCode' => 'NZD',
         'labels' => [],
-        'defaultValues' => [],
+        'values' => [],
+        'labelsfor' => []
     );
     if (function_exists('get_fields')) {
         $fields = get_fields($content_id);
-        $settings['labels'] = $fields['lables'] ?? [];
-        $settings['defaultValues'] = $fields['defaultValues'] ?? [];
+        $settings['labels'] = $fields['labels'] ?? [];
+        $settings['values'] = $fields['values'] ?? [];
+        $settings['labelsfor'] = $fields['labelsfor'] ?? [];
+
+        $testData = [];
+        if($fields['labels']){
+            foreach( $fields['labels'] as $row ) {
+                $testData[$row['label_id']] = $row['label_text'];
+            }
+        }
+
+        $settigns['test'] = $testData;
+
     }
 
     foreach (get_user_meta($user_id) as $meta_key => $meta_value) {
@@ -992,8 +992,6 @@ function bcl_content_item(WP_REST_Request $request)
             "meta" => array(
                 "content_type" => $post->post_type,
                 "allowed_domains" => $domains ?? [],
-                "labels" => $fields['labels'] ?? [],
-                'defaultValues' => $fields['defaultValues'] ?? []
             )
         );
         $topics = wp_get_post_terms($post->ID, 'bcl_topic');
