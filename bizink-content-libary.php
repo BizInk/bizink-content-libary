@@ -411,6 +411,6 @@ add_filter('wp_mail_from','bcl_from_email');
 
 // Theme Updater
 require 'plugin-update-checker/plugin-update-checker.php';
-use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
+use YahnisElsts\PluginUpdateChecker\v6\PucFactory;
 $myUpdateChecker = PucFactory::buildUpdateChecker('https://github.com/BizInk/bizink-content-libary',__FILE__,'bizink-content-libary');
 $myUpdateChecker->setBranch('master');
