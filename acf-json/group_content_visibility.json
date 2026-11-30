@@ -1,0 +1,161 @@
+{
+  "key": "group_content_visibility",
+  "title": "Visibility",
+  "fields": [
+    {
+      "key": "field_bclvis00000001",
+      "label": "Who can see this",
+      "name": "visibility_mode",
+      "aria-label": "",
+      "type": "select",
+      "instructions": "Editors and admins always see everything.",
+      "required": 0,
+      "conditional_logic": 0,
+      "wrapper": {
+        "width": "",
+        "class": "",
+        "id": ""
+      },
+      "choices": {
+        "everyone": "Everyone",
+        "show_only": "Only show to selected",
+        "hide_from": "Hide from selected"
+      },
+      "default_value": "everyone",
+      "return_format": "value",
+      "multiple": 0,
+      "allow_null": 0,
+      "allow_in_bindings": 0,
+      "ui": 0,
+      "ajax": 0,
+      "placeholder": ""
+    },
+    {
+      "key": "field_bclvis00000002",
+      "label": "Member levels",
+      "name": "visibility_member_levels",
+      "aria-label": "",
+      "type": "post_object",
+      "instructions": "Leave empty to match any level.",
+      "required": 0,
+      "conditional_logic": [
+        [
+          {
+            "field": "field_bclvis00000001",
+            "operator": "!=",
+            "value": "everyone"
+          }
+        ]
+      ],
+      "wrapper": {
+        "width": "",
+        "class": "",
+        "id": ""
+      },
+      "post_type": [
+        "bcl_member_level"
+      ],
+      "post_status": "",
+      "taxonomy": "",
+      "return_format": "id",
+      "multiple": 1,
+      "allow_null": 1,
+      "allow_in_bindings": 0,
+      "bidirectional": 0,
+      "ui": 1,
+      "bidirectional_target": []
+    },
+    {
+      "key": "field_bclvis00000003",
+      "label": "Brands",
+      "name": "visibility_brands",
+      "aria-label": "",
+      "type": "checkbox",
+      "instructions": "Leave empty to match any brand. When both levels and brands are set, a member must match both.",
+      "required": 0,
+      "conditional_logic": [
+        [
+          {
+            "field": "field_bclvis00000001",
+            "operator": "!=",
+            "value": "everyone"
+          }
+        ]
+      ],
+      "wrapper": {
+        "width": "",
+        "class": "",
+        "id": ""
+      },
+      "choices": {
+        "bizink": "Bizink",
+        "tsbc": "TSBC"
+      },
+      "default_value": [],
+      "return_format": "value",
+      "allow_custom": 0,
+      "allow_in_bindings": 0,
+      "layout": "vertical",
+      "toggle": 0,
+      "save_custom": 0,
+      "custom_choice_button_text": "Add new choice"
+    }
+  ],
+  "location": [
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_article"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_ebook"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_calculator"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_tool"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_pdf"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_excel"
+      }
+    ]
+  ],
+  "menu_order": 0,
+  "position": "side",
+  "style": "default",
+  "label_placement": "top",
+  "instruction_placement": "label",
+  "hide_on_screen": "",
+  "active": true,
+  "description": "Show or hide this content based on the member's level or brand.",
+  "show_in_rest": 0,
+  "display_title": "",
+  "allow_ai_access": false,
+  "ai_description": "",
+  "modified": 1796083200
+}

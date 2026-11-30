@@ -841,8 +841,8 @@ function bcl_content_embed(WP_REST_Request $request)
         $fields = get_fields($post->ID);
         $fields = is_array($fields) ? $fields : array();
         $user = get_user_by('login', $parameters['comp']);
-        if ($user == false) {
-            // User Not found
+        if ($user == false || !bcl_user_can_view_content($post->ID, $user->ID)) {
+            // User not found, or their member level/brand can't see this content.
             $response = new WP_REST_Response(array(), 404);
             $response->set_headers(['Cache-Control' => 'must-revalidate, no-cache, no-store, private']);
             return $response;
@@ -963,7 +963,7 @@ function bcl_content_item(WP_REST_Request $request)
     }
     if (function_exists('get_fields')) {
         $post = get_post($parameters['id']);
-        if (!$post) {
+        if (!$post || !bcl_user_can_view_content($post->ID)) {
             $response = new WP_REST_Response(array(), 404);
             $response->set_headers(['Cache-Control' => 'must-revalidate, no-cache, no-store, private']);
             return $response;
@@ -1651,7 +1651,7 @@ function bcl_content_settings(WP_REST_Request $request)
     }
 
     $post = get_post($content_id);
-    if (!$post) {
+    if (!$post || !bcl_user_can_view_content($post->ID, $user_id)) {
         $response = new WP_REST_Response(array("message" => "Content not found"), 404);
         $response->set_headers(['Cache-Control' => 'must-revalidate, no-cache, no-store, private']);
         return $response;
