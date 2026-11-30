@@ -3,6 +3,33 @@
   "title": "Member Level Pricing",
   "fields": [
     {
+      "key": "field_6bd100000001b",
+      "label": "Brand",
+      "name": "brand",
+      "aria-label": "",
+      "type": "select",
+      "instructions": "Which branding members on this level see in the portal.",
+      "required": 1,
+      "conditional_logic": 0,
+      "wrapper": {
+        "width": "",
+        "class": "",
+        "id": ""
+      },
+      "choices": {
+        "bizink": "Bizink",
+        "tsbc": "TSBC"
+      },
+      "default_value": "bizink",
+      "return_format": "value",
+      "multiple": 0,
+      "allow_null": 0,
+      "allow_in_bindings": 0,
+      "ui": 0,
+      "ajax": 0,
+      "placeholder": ""
+    },
+    {
       "key": "field_6bd1000000002",
       "label": "Description",
       "name": "description",

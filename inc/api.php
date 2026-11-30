@@ -272,7 +272,7 @@ function bcl_calculator_code(WP_POST $post, array $fields)
                 showCoachTab: <?php if (isset($fields['showcoachtab']) && $fields['showcoachtab']): echo "true";
                                 else: echo "false";
                                 endif; ?>,
-                values: <?php
+                defaultValues: <?php
                     echo "{";
                     if(isset($fields['values'])){
                         foreach($fields['values'] as $key => $value){
@@ -1187,6 +1187,7 @@ function bcl_firm_subscription(WP_REST_Request $request)
         "status"               => get_user_meta($user_id, 'bcl_stripe_subscription_status', true) ?: null,
         "member_level_id"      => $level_id ?: null,
         "member_level_name"    => $level_id ? get_the_title($level_id) : null,
+        "brand"                => bcl_member_level_brand($level_id),
         "billing_interval"     => get_user_meta($user_id, 'bcl_stripe_billing_interval', true) ?: null,
         "currency"             => get_user_meta($user_id, 'bcl_stripe_currency', true) ?: null,
         "amount"               => $amount !== '' ? (int) $amount : null,
@@ -2617,6 +2618,7 @@ function bcl_before_jwt_token($data, $user)
     $d = $data;
     $d['username'] = $user->data->user_login;
     $d['roles'] = $user->roles;
+    $d['brand'] = bcl_user_brand($user->ID);
     return $d;
 }
 add_filter('jwt_auth_token_before_dispatch', 'bcl_before_jwt_token', 10, 3);

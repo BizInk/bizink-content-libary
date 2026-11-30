@@ -79,6 +79,35 @@ function bcl_member_level_price($level_id, $interval, $currency, $upfront = fals
     return ($value !== null && $value !== '') ? (float) $value : null;
 }
 
+/**
+ * Brands a Member Level can belong to. Members see the portal branded to
+ * their level's brand (logo, name, colours — configured on the frontend).
+ */
+const BCL_BRANDS = array(
+    'bizink' => 'Bizink',
+    'tsbc'   => 'TSBC',
+);
+const BCL_DEFAULT_BRAND = 'bizink';
+
+/**
+ * Brand key ('bizink' or 'tsbc') for a Member Level. Levels saved before the
+ * brand field existed fall back to Bizink.
+ */
+function bcl_member_level_brand($level_id)
+{
+    $brand = $level_id && function_exists('get_field') ? get_field('brand', $level_id) : '';
+    return isset(BCL_BRANDS[$brand]) ? $brand : BCL_DEFAULT_BRAND;
+}
+
+/**
+ * Brand key for a user, taken from their subscribed Member Level.
+ */
+function bcl_user_brand($user_id)
+{
+    $level_id = (int) get_user_meta($user_id, 'bcl_stripe_member_level_id', true);
+    return bcl_member_level_brand($level_id);
+}
+
 function bcl_member_levels(WP_REST_Request $request)
 {
     $query = new WP_Query(array(
@@ -115,6 +144,7 @@ function bcl_member_levels(WP_REST_Request $request)
             'id'          => $post->ID,
             'name'        => $post->post_title,
             'description' => $fields['description'] ?? '',
+            'brand'       => bcl_member_level_brand($post->ID),
             'pricing'     => $pricing,
         );
     }
@@ -138,6 +168,7 @@ add_action('rest_api_init', function () {
 add_filter('manage_bcl_member_level_posts_columns', function ($columns) {
     $date = $columns['date'] ?? null;
     unset($columns['date']);
+    $columns['bcl_brand']            = 'Brand';
     $columns['bcl_monthly_price']    = 'Monthly price';
     $columns['bcl_yearly_price']     = 'Yearly price';
     $columns['bcl_stripe_product_id'] = 'Stripe product';
@@ -150,6 +181,11 @@ add_filter('manage_bcl_member_level_posts_columns', function ($columns) {
 add_action('manage_bcl_member_level_posts_custom_column', function ($column, $post_id) {
     if ($column === 'bcl_stripe_product_id') {
         echo bcl_stripe_product_id_admin_markup($post_id);
+        return;
+    }
+
+    if ($column === 'bcl_brand') {
+        echo esc_html(BCL_BRANDS[bcl_member_level_brand($post_id)]);
         return;
     }
 
