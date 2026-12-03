@@ -190,6 +190,20 @@
         "operator": "==",
         "value": "bcl_excel"
       }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_checklist"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_plan"
+      }
     ]
   ],
   "menu_order": 0,
@@ -204,5 +218,5 @@
   "display_title": "",
   "allow_ai_access": false,
   "ai_description": "",
-  "modified": 1790086081
+  "modified": 1796256000
 }

@@ -46,6 +46,8 @@ function content_type_label(string $post_type): string {
         'bcl_tool'       => 'Interactive tool',
         'bcl_pdf'        => 'PDF template',
         'bcl_xlsx'       => 'Excel template',
+        'bcl_checklist'  => 'Checklist',
+        'bcl_plan'       => 'Plan',
         default          => ucfirst(str_replace('bcl_', '', $post_type)),
     };
 }

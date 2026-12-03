@@ -55,6 +55,8 @@
                 "bcl_pdf",
                 "bcl_tool",
                 "bcl_ebook",
+                "bcl_checklist",
+                "bcl_plan",
                 "elementor_library"
             ],
             "post_status": "",
@@ -179,5 +181,5 @@
     "display_title": "",
     "allow_ai_access": false,
     "ai_description": "",
-    "modified": 1790149472
+    "modified": 1796256000
 }
