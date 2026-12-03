@@ -666,6 +666,22 @@ function bcl_content_regions(WP_REST_Request $request)
     return $response;
 }
 
+/**
+ * Default Bootstrap icon for a topic with no icon selected.
+ */
+const BCL_TOPIC_DEFAULT_ICON = 'bi-tag';
+
+/**
+ * Returns the Bootstrap icon class (e.g. "bi-briefcase") set on a bcl_topic term,
+ * falling back to BCL_TOPIC_DEFAULT_ICON. Reads term meta directly (saved by the
+ * ACF "Topic Icon" field) so it works without ACF and uses the primed meta cache.
+ */
+function bcl_topic_icon($term_id)
+{
+    $icon = get_term_meta((int) $term_id, 'icon', true);
+    return (is_string($icon) && $icon !== '') ? $icon : BCL_TOPIC_DEFAULT_ICON;
+}
+
 function bcl_content_topics(WP_REST_Request $request)
 {
     // $parameters = $request->get_params();
@@ -686,7 +702,12 @@ function bcl_content_topics(WP_REST_Request $request)
         return $response;
     }
 
-    $response = new WP_REST_Response(array_values($term_query->terms ?? []), 200);
+    $terms = array_map(function ($term) {
+        $term->icon = bcl_topic_icon($term->term_id);
+        return $term;
+    }, array_values($term_query->terms ?? []));
+
+    $response = new WP_REST_Response($terms, 200);
     $response->set_headers(['Cache-Control' => 'must-revalidate, no-cache, no-store, private']);
     return $response;
 }
@@ -996,7 +1017,7 @@ function bcl_content_item(WP_REST_Request $request)
         );
         $topics = wp_get_post_terms($post->ID, 'bcl_topic');
         $data['meta']['topics'] = is_wp_error($topics) ? [] : array_map(function ($t) {
-            return array('slug' => $t->slug, 'name' => $t->name);
+            return array('slug' => $t->slug, 'name' => $t->name, 'icon' => bcl_topic_icon($t->term_id));
         }, $topics);
         if (isset($fields['enable_whats_inside_items']) && ($fields['enable_whats_inside_items'] == true || $fields['enable_whats_inside_items'] == 'yes')) {
             if ($fields['whats_inside']) {

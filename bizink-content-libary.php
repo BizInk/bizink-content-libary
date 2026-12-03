@@ -119,6 +119,46 @@ function register_topics_taxonomy(): void {
 add_action('init', __NAMESPACE__ . '\\register_topics_taxonomy');
 
 /**
+ * Topic icons: load Bootstrap Icons on the Topics admin screens so the ACF "Icon"
+ * select (acf-json/group_bcl_topic_icon.json) shows a preview of each icon.
+ */
+add_action('admin_enqueue_scripts', function ($hook) {
+    if (!in_array($hook, ['edit-tags.php', 'term.php'], true) || ($_GET['taxonomy'] ?? '') !== 'bcl_topic') {
+        return;
+    }
+    wp_enqueue_style('bootstrap-icons', 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css', [], '1.13.1');
+    wp_add_inline_script('acf-input', <<<'JS'
+(function () {
+    if (typeof acf === 'undefined') return;
+    acf.add_filter('select2_args', function (args, $select, settings, field) {
+        if (!field || field.get('name') !== 'icon') return args;
+        var render = function (item) {
+            if (!item.id) return item.text;
+            var $el = jQuery('<span><i class="bi" style="margin-right:6px"></i></span>');
+            $el.find('i').addClass(item.id);
+            $el.append(document.createTextNode(item.text));
+            return $el;
+        };
+        args.templateResult = render;
+        args.templateSelection = render;
+        return args;
+    });
+})();
+JS
+    );
+});
+
+add_filter('manage_edit-bcl_topic_columns', function ($columns) {
+    return array_merge(['cb' => $columns['cb'] ?? '', 'bcl_icon' => 'Icon'], $columns);
+});
+add_filter('manage_bcl_topic_custom_column', function ($content, $column, $term_id) {
+    if ($column === 'bcl_icon') {
+        return '<i class="bi ' . esc_attr(bcl_topic_icon($term_id)) . '" style="font-size:18px"></i>';
+    }
+    return $content;
+}, 10, 3);
+
+/**
  * Add "Status" and "Author" columns to the Custom Requests admin list.
  */
 function bcl_request_add_columns(array $columns): array {
