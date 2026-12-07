@@ -746,6 +746,11 @@ function bcl_content_item_all(WP_REST_Request $request)
             )
         );
     }
+    // Explicit alphabetical ordering (used by the member Library page).
+    if (isset($parameters['orderby']) && $parameters['orderby'] === 'title') {
+        $args['orderby'] = 'title';
+        $args['order'] = (isset($parameters['order']) && strtoupper($parameters['order']) === 'DESC') ? 'DESC' : 'ASC';
+    }
 
     if (function_exists('get_fields')) {
         $the_query = new WP_Query($args);
