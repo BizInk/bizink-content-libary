@@ -717,7 +717,8 @@ function bcl_content_item_all(WP_REST_Request $request)
     $parameters = $request->get_params();
 
     $args = array(
-        'posts_per_page' => empty($parameters['per_page']) ? 20 : $parameters['per_page'],
+        'posts_per_page' => empty($parameters['per_page']) ? 20 : max(1, min(100, (int) $parameters['per_page'])),
+        'paged' => empty($parameters['page']) ? 1 : max(1, (int) $parameters['page']),
         'post_type' => empty($parameters['content_type']) ? ['bcl_article', 'bcl_ebook', 'bcl_calculator', 'bcl_tool', 'bcl_pdf', 'bcl_excel', 'bcl_checklist', 'bcl_plan'] : $parameters['content_type'],
         // Newest first by default (used by the dashboard "Recently added" list);
         // featured/search below override this.
@@ -746,10 +747,18 @@ function bcl_content_item_all(WP_REST_Request $request)
             )
         );
     }
-    // Explicit alphabetical ordering (used by the member Library page).
-    if (isset($parameters['orderby']) && $parameters['orderby'] === 'title') {
-        $args['orderby'] = 'title';
-        $args['order'] = (isset($parameters['order']) && strtoupper($parameters['order']) === 'DESC') ? 'DESC' : 'ASC';
+    // Explicit ordering (used by the member Library page sort control).
+    // 'relevance' needs a search term; without one the defaults above stand.
+    $orderby = isset($parameters['orderby']) ? $parameters['orderby'] : '';
+    if (in_array($orderby, ['title', 'date', 'modified', 'type'], true)) {
+        $order = (isset($parameters['order']) && strtoupper($parameters['order']) === 'DESC') ? 'DESC' : 'ASC';
+        // Secondary sort on title keeps ties (e.g. same content type) alphabetical.
+        $args['orderby'] = $orderby === 'title'
+            ? ['title' => $order]
+            : [$orderby => $order, 'title' => 'ASC'];
+        unset($args['order']);
+    } elseif ($orderby === 'relevance' && !empty($parameters['search'])) {
+        $args['orderby'] = 'relevance';
     }
 
     if (function_exists('get_fields')) {
@@ -789,8 +798,8 @@ function bcl_content_item_all(WP_REST_Request $request)
 
         $response->set_headers([
             'Cache-Control' => 'must-revalidate, no-cache, no-store, private',
-            'x-wp-total' => $the_query->post_count,
-            'x-wp-totalpages' => $the_query->max_num_pages,
+            'x-wp-total' => (int) $the_query->found_posts,
+            'x-wp-totalpages' => max(1, (int) $the_query->max_num_pages),
         ]);
 
         return $response;
