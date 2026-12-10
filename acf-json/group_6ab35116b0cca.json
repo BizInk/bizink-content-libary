@@ -57,6 +57,10 @@
                 "bcl_ebook",
                 "bcl_checklist",
                 "bcl_plan",
+                "bcl_health_check",
+                "bcl_industry_profile",
+                "bcl_playbook",
+                "bcl_template",
                 "elementor_library"
             ],
             "post_status": "",
@@ -181,5 +185,5 @@
     "display_title": "",
     "allow_ai_access": false,
     "ai_description": "",
-    "modified": 1796256000
+    "modified": 1796860800
 }

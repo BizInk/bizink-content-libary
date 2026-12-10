@@ -204,6 +204,34 @@
         "operator": "==",
         "value": "bcl_plan"
       }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_health_check"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_industry_profile"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_playbook"
+      }
+    ],
+    [
+      {
+        "param": "post_type",
+        "operator": "==",
+        "value": "bcl_template"
+      }
     ]
   ],
   "menu_order": 0,
@@ -218,5 +246,5 @@
   "display_title": "",
   "allow_ai_access": false,
   "ai_description": "",
-  "modified": 1796256000
+  "modified": 1796860800
 }

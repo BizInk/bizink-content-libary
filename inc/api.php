@@ -719,7 +719,7 @@ function bcl_content_item_all(WP_REST_Request $request)
     $args = array(
         'posts_per_page' => empty($parameters['per_page']) ? 20 : max(1, min(100, (int) $parameters['per_page'])),
         'paged' => empty($parameters['page']) ? 1 : max(1, (int) $parameters['page']),
-        'post_type' => empty($parameters['content_type']) ? ['bcl_article', 'bcl_ebook', 'bcl_calculator', 'bcl_tool', 'bcl_pdf', 'bcl_excel', 'bcl_checklist', 'bcl_plan'] : $parameters['content_type'],
+        'post_type' => empty($parameters['content_type']) ? ['bcl_article', 'bcl_ebook', 'bcl_calculator', 'bcl_tool', 'bcl_pdf', 'bcl_excel', 'bcl_checklist', 'bcl_plan', 'bcl_health_check', 'bcl_industry_profile', 'bcl_playbook', 'bcl_template'] : $parameters['content_type'],
         // Newest first by default (used by the dashboard "Recently added" list);
         // featured/search below override this.
         'orderby' => 'date',
@@ -1327,7 +1327,7 @@ function bcl_firm_stats(WP_REST_Request $request)
 {
     global $wpdb;
 
-    $content_types = array('bcl_article', 'bcl_ebook', 'bcl_calculator', 'bcl_tool', 'bcl_pdf', 'bcl_excel', 'bcl_checklist', 'bcl_plan');
+    $content_types = array('bcl_article', 'bcl_ebook', 'bcl_calculator', 'bcl_tool', 'bcl_pdf', 'bcl_excel', 'bcl_checklist', 'bcl_plan', 'bcl_health_check', 'bcl_industry_profile', 'bcl_playbook', 'bcl_template');
 
     // New content = items of the tracked types published so far this calendar month.
     $new_content_query = new WP_Query(array(

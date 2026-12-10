@@ -18,7 +18,7 @@ defined('ABSPATH') || exit;
  * Users who can edit posts always see everything.
  */
 
-const BCL_CONTENT_POST_TYPES = array('bcl_article', 'bcl_ebook', 'bcl_calculator', 'bcl_tool', 'bcl_pdf', 'bcl_excel', 'bcl_checklist', 'bcl_plan');
+const BCL_CONTENT_POST_TYPES = array('bcl_article', 'bcl_ebook', 'bcl_calculator', 'bcl_tool', 'bcl_pdf', 'bcl_excel', 'bcl_checklist', 'bcl_plan', 'bcl_health_check', 'bcl_industry_profile', 'bcl_playbook', 'bcl_template');
 
 /**
  * Member Level post ID for a user (0 when they have none).

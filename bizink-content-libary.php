@@ -4,7 +4,7 @@
  Plugin URI:  https://portal.bizinkonline.com/
  Description: Bizink Content Libary Server Plugin
  Author:      Jayden Major
- Version:     0.3
+ Version:     0.4
  Author URI:  https://portal.bizinkonline.com/
  Text Domain: bizink-content
  License:     GPLv2 or later
@@ -58,8 +58,15 @@ function register_content_types(): void {
         'bcl_excel'      => [ 'singular' => 'Excel template', 'plural' => 'Excel templates',  'icon' => 'dashicons-media-spreadsheet' ],
         'bcl_checklist'  => [ 'singular' => 'Checklist',      'plural' => 'Checklists',       'icon' => 'dashicons-yes-alt' ],
         'bcl_plan'       => [ 'singular' => 'Plan',           'plural' => 'Plans',            'icon' => 'dashicons-clipboard' ],
+        'bcl_health_check'     => [ 'singular' => 'Health Check',     'plural' => 'Health Checks',     'icon' => 'dashicons-heart' ],
+        'bcl_industry_profile' => [ 'singular' => 'Industry Profile', 'plural' => 'Industry Profiles', 'icon' => 'dashicons-building' ],
+        'bcl_playbook'         => [ 'singular' => 'Playbook',         'plural' => 'Playbooks',         'icon' => 'dashicons-book-alt' ],
+        'bcl_template'         => [ 'singular' => 'Template',         'plural' => 'Templates',         'icon' => 'dashicons-media-default' ],
         'bcl_request'    => [ 'singular' => 'Custom Request', 'plural' => 'Custom Requests',  'icon' => 'dashicons-image-rotate-right' ]
     ];
+
+    // Types that use the full editor (same features as an Article).
+    $editor_types = ['bcl_article', 'bcl_ebook', 'bcl_pdf', 'bcl_checklist', 'bcl_plan', 'bcl_health_check', 'bcl_industry_profile', 'bcl_playbook', 'bcl_template'];
 
     foreach ($types as $slug => $meta) {
         register_post_type($slug, [
@@ -74,9 +81,9 @@ function register_content_types(): void {
             'has_archive'       => false,
             'menu_postion'      => 5,
             'menu_icon'         => $meta['icon'],
-            'supports'          => ($slug == 'bcl_article' || $slug == 'bcl_ebook' || $slug == 'bcl_pdf' || $slug == 'bcl_checklist' || $slug == 'bcl_plan') ? ['title', 'editor', 'excerpt', 'thumbnail', 'revisions']:['title', 'thumbnail', 'revisions','author'],
+            'supports'          => in_array($slug, $editor_types, true) ? ['title', 'editor', 'excerpt', 'thumbnail', 'revisions']:['title', 'thumbnail', 'revisions','author'],
             'taxonomies'        => $slug == 'bcl_request' ? []:['bcl_topic','region'],
-            'rewrite'           => ['slug' => str_replace('bcl_', '', $slug)],
+            'rewrite'           => ['slug' => str_replace(['bcl_', '_'], ['', '-'], $slug)],
             'capability_type'   => 'post',
         ]);
     }
@@ -91,6 +98,7 @@ function register_topics_taxonomy(): void {
     register_taxonomy('bcl_topic', array_keys([
         'bcl_article' => 1, 'bcl_ebook' => 1, 'bcl_calculator' => 1,
         'bcl_tool' => 1, 'bcl_pdf' => 1, 'bcl_excel' => 1, 'bcl_checklist' => 1, 'bcl_plan' => 1,
+        'bcl_health_check' => 1, 'bcl_industry_profile' => 1, 'bcl_playbook' => 1, 'bcl_template' => 1,
     ]), [
         'labels'            => [
             'name'          => 'Topics',
@@ -105,6 +113,7 @@ function register_topics_taxonomy(): void {
     register_taxonomy('bcl_region', array_keys([
         'bcl_article' => 1, 'bcl_ebook' => 1, 'bcl_calculator' => 1,
         'bcl_tool' => 1, 'bcl_pdf' => 1, 'bcl_excel' => 1, 'bcl_checklist' => 1, 'bcl_plan' => 1,
+        'bcl_health_check' => 1, 'bcl_industry_profile' => 1, 'bcl_playbook' => 1, 'bcl_template' => 1,
     ]), [
         'labels'            => [
             'name'          => 'Regions',
