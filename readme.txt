@@ -3,7 +3,7 @@ Contributors: Jayden Major
 Tags: Bizink, Bizink Conetent Libary, BCL, Bizink Portal
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 0.5
+Stable tag: 0.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -15,6 +15,13 @@ Bizink Portal
 Bizink Portal
 
 == Changelog ==
+
+= 0.7 =
+* Reports Update
+
+= 0.6 =
+* Branding Request Details & File Delivery From The Portal
+* Brand Kit Firm Name Fixes
 
 = 0.5 =
 * Content View & Button Click Tracking

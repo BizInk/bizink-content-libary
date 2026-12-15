@@ -818,6 +818,7 @@ function bcl_content_item_all(WP_REST_Request $request)
                 } else {
                     $d['meta']['download_links'] = [];
                 }
+                $d['meta']['allow_branding'] = !empty($fields['allow_branding']);
                 array_push($postData, $d);
             }
         }
@@ -1217,11 +1218,11 @@ function bcl_firm(WP_REST_Request $request)
         "last_name" => $account->last_name,
         "name" => $account->display_name,
         "email" => $account->user_email,
-        "firm_name" => $fields['brand_kit']['brand_name'] ?? "Test Brand",
+        "firm_name" => bcl_user_firm_name($user),
         "plan" => "Test Plan",
         "next_billing_date" => "N/A",
         "card_last4" => "N/A",
-        "logo_url" => $fields['brand_kit']['brand_logo'],
+        "logo_url" => $fields['brand_kit']['brand_logo'] ?? null,
         "website" => $fields['brand_kit']['website'] ?? "",
         "primary_color" => $fields['brand_kit']['primary_color'] ?? "#1F4E79",
         "accent_color" =>  $fields['brand_kit']['accent_color'] ?? "#2E75B6",
@@ -1557,7 +1558,7 @@ function bcl_firm_brand(WP_REST_Request $request)
                 update_field('brand_kit_website', $data['website'], 'user_' . $user); // website
                 $fields = get_fields('user_' . $user);
                 $response = new WP_REST_Response(array(
-                    "firm_name" => $fields['brand_kit']['brand_name'],
+                    "firm_name" => bcl_user_firm_name($user),
                     "logo_url" => $fields['brand_kit']['brand_logo'],
                     "website" => $fields['brand_kit']['website'],
                     "primary_color" => $fields['brand_kit']['primary_color'],
@@ -1572,7 +1573,7 @@ function bcl_firm_brand(WP_REST_Request $request)
             if (function_exists('get_fields')) {
                 $fields = get_fields('user_' . $user);
                 $response = new WP_REST_Response(array(
-                    "firm_name" => $fields['brand_kit']['brand_name'],
+                    "firm_name" => bcl_user_firm_name($user),
                     "logo_url" => $fields['brand_kit']['brand_logo'],
                     "website" => $fields['brand_kit']['website'],
                     "primary_color" => $fields['brand_kit']['primary_color'],
@@ -1873,6 +1874,9 @@ function bcl_branding_request(WP_REST_Request $request)
             'orderby'        => 'date',
             'order'          => 'DESC',
         );
+        if (!empty($parameters['content_item_id'])) {
+            $args['meta_query'] = array(array('key' => 'content_item_id', 'value' => absint($parameters['content_item_id'])));
+        }
 
         $the_query = new WP_Query($args);
 
@@ -1886,7 +1890,7 @@ function bcl_branding_request(WP_REST_Request $request)
                     "id"              => $post->ID,
                     "title"           => $post->post_title,
                     "status"          => $fields['status'] ?? '',
-                    "content_item_id" => $fields['content_item_id'],
+                    "content_item_id" => $fields['content_item_id'] ?? null,
                     "notes"           => $fields['notes'] ?? '',
                     "images"          => bcl_branding_request_images($post->ID),
                     "download_url"    => $fields['download_url'] ?? '',
@@ -1918,7 +1922,12 @@ function bcl_branding_request(WP_REST_Request $request)
 
         $params = $request->get_params();
         $content_item_id = absint($params['content_item_id'] ?? 0);
-        if (empty($content_item_id) || !get_post($content_item_id)) {
+        if (
+            !$content_item_id
+            || get_post_status($content_item_id) !== 'publish'
+            || !in_array(get_post_type($content_item_id), BCL_CONTENT_POST_TYPES, true)
+            || !bcl_user_can_view_content($content_item_id)
+        ) {
             $response = new WP_REST_Response(array("message" => "Invalid content item"), 400);
             $response->set_headers(['Cache-Control' => 'must-revalidate, no-cache, no-store, private']);
             return $response;
@@ -2331,14 +2340,22 @@ function bcl_admin_branding_queue(WP_REST_Request $request)
         return bcl_noAcfResponce();
     }
 
+    // Open requests oldest first, as a to-do list; ?scope=all adds finished and
+    // cancelled ones, newest first.
+    $all = $request->get_param('scope') === 'all';
+    $statuses = array('pending', 'clientResponse', 'adminResponse', 'processing');
+    if ($all) {
+        array_push($statuses, 'done', 'cancelled');
+    }
+
     $query = new WP_Query(array(
         'post_type'      => 'bcl_request',
         'posts_per_page' => -1,
         'orderby'        => 'date',
-        'order'          => 'ASC',
+        'order'          => $all ? 'DESC' : 'ASC',
         'meta_query'     => array(array(
             'key'     => 'status',
-            'value'   => array('pending', 'clientResponse', 'adminResponse', 'processing'),
+            'value'   => $statuses,
             'compare' => 'IN',
         )),
     ));
@@ -2370,6 +2387,99 @@ function bcl_admin_branding_request_format(WP_Post $post): array
 }
 
 /**
+ * One request with everything needed to work on it: the member's brand kit and
+ * contact details, their images, and the original files.
+ */
+function bcl_admin_branding_request_detail(WP_Post $post): array
+{
+    $user_id = (int) $post->post_author;
+    $account = get_userdata($user_id);
+    $profile = get_fields('user_' . $user_id) ?: array();
+    $kit     = $profile['brand_kit'] ?? array();
+    $detail  = bcl_admin_branding_request_format($post);
+
+    $files = array();
+    if ($detail['content_item_id']) {
+        $item = get_fields($detail['content_item_id']) ?: array();
+        if (!empty($item['file_download'])) {
+            $files[] = array('label' => 'Original file', 'url' => $item['file_download']);
+        }
+        foreach ((array) ($item['download_links'] ?? array()) as $link) {
+            if (!empty($link['url'])) {
+                $files[] = array('label' => $link['label'] ?: 'Download', 'url' => $link['url']);
+            }
+        }
+    }
+
+    return array_merge($detail, array(
+        "content_type"   => $detail['content_item_id'] ? get_post_type($detail['content_item_id']) : '',
+        "original_files" => $files,
+        "images"         => bcl_branding_request_images($post->ID),
+        "modified_date"  => $post->post_modified,
+        "contact_email"  => $account ? $account->user_email : '',
+        "brand_kit"      => array(
+            "firm_name"     => bcl_user_firm_name($user_id),
+            "logo_url"      => ($kit['brand_logo'] ?? '') ?: '',
+            "website"       => $kit['website'] ?? '',
+            "primary_color" => $kit['primary_color'] ?? '',
+            "accent_color"  => $kit['accent_color'] ?? '',
+            "address"       => bcl_get_address_fields($profile, 'firm_address'),
+        ),
+    ));
+}
+
+/**
+ * POST /admin/branding-queue/{id}/deliver
+ *
+ * Attach the finished file (multipart "file") or a link to it ("file_url"), and
+ * mark the request done so the member can download it.
+ */
+function bcl_admin_branding_deliver(WP_REST_Request $request)
+{
+    if (!function_exists('get_fields') || !function_exists('update_field')) {
+        return bcl_noAcfResponce();
+    }
+    $post = get_post(absint($request->get_url_params()['id']));
+    if (!$post || $post->post_type !== 'bcl_request') {
+        return bcl_no_cache_response(array("message" => "Branding request not found"), 404);
+    }
+
+    $file = $request->get_file_params()['file'] ?? null;
+    if ($file) {
+        if (in_array($file['error'], array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), true)) {
+            return bcl_no_cache_response(array("message" => sprintf('That file is too big. The limit is %s.', size_format(wp_max_upload_size()))), 400);
+        }
+        if (!empty($file['error'])) {
+            return bcl_no_cache_response(array("message" => "The file didn't upload. Please try again."), 400);
+        }
+
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+        require_once ABSPATH . 'wp-admin/includes/media.php';
+
+        $allowed = array_intersect_key(wp_get_mime_types(), array_flip(array(
+            'pdf', 'doc', 'docx', 'xla|xls|xlt|xlw', 'xlsx', 'pot|pps|ppt', 'pptx', 'zip', 'jpg|jpeg|jpe', 'png',
+        )));
+        $attachment_id = media_handle_sideload($file, $post->ID, null, array('mimes' => $allowed, 'test_form' => false));
+        if (is_wp_error($attachment_id)) {
+            return bcl_no_cache_response(array("message" => $attachment_id->get_error_message()), 400);
+        }
+        $url = wp_get_attachment_url($attachment_id);
+    } else {
+        $url = esc_url_raw(trim((string) $request->get_param('file_url')), array('http', 'https'));
+        if (!$url || !wp_parse_url($url, PHP_URL_HOST)) {
+            return bcl_no_cache_response(array("message" => "Choose a file or enter a full link, starting with https://"), 400);
+        }
+    }
+
+    update_field('download_url', $url, $post->ID);
+    update_field('status', 'done', $post->ID);
+    wp_update_post(array('ID' => $post->ID));
+    return bcl_no_cache_response(bcl_admin_branding_request_detail(get_post($post->ID)));
+}
+
+/**
+ * GET   /admin/branding-queue/{id}
  * PATCH /admin/branding-queue/{id}  { status }
  */
 function bcl_admin_branding_queue_update(WP_REST_Request $request)
@@ -2380,6 +2490,9 @@ function bcl_admin_branding_queue_update(WP_REST_Request $request)
     $post = get_post(absint($request->get_url_params()['id']));
     if (!$post || $post->post_type !== 'bcl_request') {
         return bcl_no_cache_response(array("message" => "Branding request not found"), 404);
+    }
+    if ($request->get_method() === 'GET') {
+        return bcl_no_cache_response(bcl_admin_branding_request_detail($post));
     }
     $status = $request->get_param('status');
     if (!in_array($status, array('pending', 'processing', 'clientResponse', 'adminResponse', 'done', 'cancelled'), true)) {
@@ -2593,8 +2706,16 @@ add_action('rest_api_init', function () {
     ));
 
     register_rest_route('bcl/v1', '/admin/branding-queue/(?P<id>\d+)', array(
-        'methods' => array('PATCH', 'PUT'),
+        'methods' => array('GET', 'PATCH', 'PUT'),
         'callback' => 'bcl_admin_branding_queue_update',
+        'permission_callback' => function () {
+            return current_user_can('manage_options');
+        },
+    ));
+
+    register_rest_route('bcl/v1', '/admin/branding-queue/(?P<id>\d+)/deliver', array(
+        'methods' => 'POST',
+        'callback' => 'bcl_admin_branding_deliver',
         'permission_callback' => function () {
             return current_user_can('manage_options');
         },
