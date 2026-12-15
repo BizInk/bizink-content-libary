@@ -320,6 +320,8 @@ function bcl_stripe_store_card($user_id, array $card)
 
 function bcl_stripe_store_subscription($user_id, array $subscription)
 {
+    bcl_log_subscription_change($user_id, $subscription);
+
     update_user_meta($user_id, 'bcl_stripe_subscription_id', $subscription['id']);
     update_user_meta($user_id, 'bcl_stripe_subscription_status', $subscription['status']);
     update_user_meta($user_id, 'bcl_stripe_cancel_at_period_end', !empty($subscription['cancel_at_period_end']));
@@ -617,6 +619,7 @@ function bcl_stripe_webhook(WP_REST_Request $request)
             break;
 
         case 'customer.subscription.deleted':
+            delete_transient(BCL_SUBSCRIPTION_CACHE_KEY);
             $user_id = absint($object['metadata']['wp_user_id'] ?? 0) ?: bcl_stripe_user_id_for_customer($object['customer'] ?? '');
             if ($user_id) {
                 update_user_meta($user_id, 'bcl_stripe_subscription_status', 'canceled');

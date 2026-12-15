@@ -407,7 +407,7 @@ function bcl_resetpassword(WP_REST_Request $request)
     $user = check_password_reset_key($data['token'], $data['username']);
     if (is_wp_error($user)) {
         $response = new WP_REST_Response(array(
-            "message" => $check->get_error_message(),
+            "message" => $user->get_error_message(),
         ), 400);
         $response->set_headers(['Cache-Control' => 'must-revalidate, no-cache, no-store, private']);
         return $response;
@@ -430,6 +430,34 @@ function bcl_resetpassword(WP_REST_Request $request)
     return $response;
 }
 
+
+/**
+ * POST /changepassword  { currentPassword, password, confirmPassword }
+ * Errors are 400s: the portal signs the user out on a 401 or 403.
+ */
+function bcl_changepassword(WP_REST_Request $request)
+{
+    $user     = wp_get_current_user();
+    $current  = (string) $request->get_param('currentPassword');
+    $password = (string) $request->get_param('password');
+
+    $error = null;
+    if ($current === '' || $password === '') {
+        $error = 'Enter your current password and a new password.';
+    } elseif (!wp_check_password($current, $user->user_pass, $user->ID)) {
+        $error = 'Your current password is incorrect.';
+    } elseif (strlen($password) < 8) {
+        $error = 'Your new password must be at least 8 characters.';
+    } elseif ($password !== (string) $request->get_param('confirmPassword')) {
+        $error = 'New password and confirmation do not match.';
+    }
+    if ($error) {
+        return bcl_no_cache_response(array("message" => $error), 400);
+    }
+
+    wp_set_password($password, $user->ID);
+    return bcl_no_cache_response(array("message" => "Password updated"));
+}
 
 function bcl_register(WP_REST_Request $request)
 {
@@ -1089,6 +1117,48 @@ function bcl_get_address_fields(array $fields, string $group_name)
     );
 }
 
+/**
+ * Save the name and email from the Profile page. WordPress emails the old
+ * address when the email changes.
+ *
+ * @return int|true|WP_Error
+ */
+function bcl_update_account_details($user_id, array $data)
+{
+    $update = array();
+    if (isset($data['first_name']) || isset($data['last_name'])) {
+        $user  = get_userdata($user_id);
+        $first = sanitize_text_field($data['first_name'] ?? $user->first_name);
+        $last  = sanitize_text_field($data['last_name'] ?? $user->last_name);
+        $name  = trim("$first $last");
+        if ($name === '') {
+            return new WP_Error('bcl_name', 'Enter your name.');
+        }
+        $update += array('first_name' => $first, 'last_name' => $last, 'display_name' => $name);
+    }
+    if (isset($data['email'])) {
+        $email = sanitize_email($data['email']);
+        if (!is_email($email)) {
+            return new WP_Error('bcl_email', 'Enter a valid email address.');
+        }
+        $owner = email_exists($email);
+        if ($owner && (int) $owner !== (int) $user_id) {
+            return new WP_Error('bcl_email', 'That email address is already in use.');
+        }
+        $update['user_email'] = $email;
+    }
+    return $update ? wp_update_user(array('ID' => $user_id) + $update) : true;
+}
+
+/**
+ * A member's firm name: from their brand kit, else from signup.
+ */
+function bcl_user_firm_name($user_id)
+{
+    $name = get_user_meta($user_id, 'brand_kit_brand_name', true) ?: get_user_meta($user_id, 'firm_name', true);
+    return html_entity_decode((string) $name, ENT_QUOTES, 'UTF-8');
+}
+
 function bcl_firm(WP_REST_Request $request)
 {
     $user = get_current_user_id();
@@ -1114,6 +1184,11 @@ function bcl_firm(WP_REST_Request $request)
             return $response;
         }
 
+        $error = bcl_update_account_details($user, $data);
+        if (is_wp_error($error)) {
+            return bcl_no_cache_response(array("message" => $error->get_error_message()), 400);
+        }
+
         if (isset($data['firm_name'])) {
             update_field('brand_kit_brand_name', htmlspecialchars($data['firm_name'], ENT_QUOTES), 'user_' . $user);
         }
@@ -1136,7 +1211,12 @@ function bcl_firm(WP_REST_Request $request)
     }
 
     $fields = get_fields('user_' . $user);
+    $account = get_userdata($user);
     $response = new WP_REST_Response(array(
+        "first_name" => $account->first_name,
+        "last_name" => $account->last_name,
+        "name" => $account->display_name,
+        "email" => $account->user_email,
         "firm_name" => $fields['brand_kit']['brand_name'] ?? "Test Brand",
         "plan" => "Test Plan",
         "next_billing_date" => "N/A",
@@ -1344,22 +1424,26 @@ function bcl_firm_stats(WP_REST_Request $request)
     ));
     $new_content = $new_content_query->found_posts;
 
-    // Active embeds = distinct content items with at least one analytics event recorded for this user.
+    // Active embeds = distinct content items with at least one embed event recorded for this user.
     $active_embeds = 0;
+    $downloads_ytd = 0;
+    $manual_requests = 0;
     $user = wp_get_current_user();
     if ($user && $user->exists()) {
         $table = $wpdb->prefix . 'bcl_analytics';
         $active_embeds = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(DISTINCT content_id) FROM $table WHERE username = %s",
+            "SELECT COUNT(DISTINCT content_id) FROM $table WHERE username = %s AND source = 'embed'",
             $user->user_login
         ));
+        $downloads_ytd = bcl_member_downloads_ytd($user->user_login);
+        $manual_requests = (int) count_user_posts($user->ID, 'bcl_request');
     }
 
     $response = new WP_REST_Response(array(
         "new_content" => (int) $new_content,
-        "downloads_ytd" => 0,
+        "downloads_ytd" => $downloads_ytd,
         "active_embeds" => $active_embeds,
-        "manual_requests" => 0
+        "manual_requests" => $manual_requests
     ), 200);
 
     // Set headers.
@@ -1575,11 +1659,12 @@ function bcl_analytics(WP_REST_Request $request)
         return $response;
     }
 
-    // GET — sum up recorded events by type for this content ID, optionally scoped to one user via `comp`.
+    // GET — sum up recorded embed events by type for this content ID, optionally scoped to one user via `comp`.
+    // Portal activity (source 'portal') is reported separately in content-reports.php.
     $query_params = $request->get_params();
     $filter_username = sanitize_user($query_params['comp'] ?? '', true);
 
-    $where = "content_id = %d";
+    $where = "content_id = %d AND source = 'embed'";
     $args  = array($content_id);
     if (!empty($filter_username)) {
         $where .= " AND username = %s";
@@ -1805,6 +1890,7 @@ function bcl_branding_request(WP_REST_Request $request)
                     "notes"           => $fields['notes'] ?? '',
                     "images"          => bcl_branding_request_images($post->ID),
                     "download_url"    => $fields['download_url'] ?? '',
+                    "file_url"        => $fields['download_url'] ?? '',
                     "created_date"    => $post->post_date,
                 );
             }
@@ -1958,6 +2044,7 @@ function bcl_branding_request_format(WP_Post $post): array
         "notes"           => $fields['notes'] ?? '',
         "images"          => bcl_branding_request_images($post->ID),
         "download_url"    => $fields['download_url'] ?? '',
+        "file_url"        => $fields['download_url'] ?? '',
         "created_date"    => $post->post_date,
         "modified_date"   => $post->post_modified,
     );
@@ -2256,24 +2343,52 @@ function bcl_admin_branding_queue(WP_REST_Request $request)
         )),
     ));
 
-    $requests = array();
-    foreach ($query->posts as $post) {
-        $fields = get_fields($post->ID);
-        $requests[] = array(
-            "id"              => $post->ID,
-            "title"           => $post->post_title,
-            "status"          => $fields['status'] ?? '',
-            "content_item_id" => $fields['content_item_id'] ?? 0,
-            "notes"           => $fields['notes'] ?? '',
-            "images"          => $fields['images'] ?? array(),
-            "user_id"         => (int) $post->post_author,
-            "created_date"    => $post->post_date,
-        );
+    return bcl_no_cache_response(array_map('bcl_admin_branding_request_format', $query->posts));
+}
+
+function bcl_admin_branding_request_format(WP_Post $post): array
+{
+    $fields  = get_fields($post->ID) ?: array();
+    $item    = get_post((int) get_post_meta($post->ID, 'content_item_id', true));
+    $author  = get_userdata($post->post_author);
+    $author_name = $author ? $author->display_name : '';
+
+    return array(
+        "id"              => $post->ID,
+        "title"           => $post->post_title,
+        "status"          => $fields['status'] ?? '',
+        "content_item_id" => $item ? $item->ID : 0,
+        "asset_name"      => $item ? html_entity_decode($item->post_title, ENT_QUOTES, 'UTF-8') : '',
+        "firm_name"       => bcl_user_firm_name($post->post_author) ?: $author_name,
+        "requested_by"    => $author_name,
+        "description"     => $fields['notes'] ?? '',
+        "file_url"        => $fields['download_url'] ?? '',
+        "edit_url"        => admin_url('post.php?action=edit&post=' . $post->ID),
+        "user_id"         => (int) $post->post_author,
+        "created_date"    => $post->post_date,
+    );
+}
+
+/**
+ * PATCH /admin/branding-queue/{id}  { status }
+ */
+function bcl_admin_branding_queue_update(WP_REST_Request $request)
+{
+    if (!function_exists('get_fields') || !function_exists('update_field')) {
+        return bcl_noAcfResponce();
+    }
+    $post = get_post(absint($request->get_url_params()['id']));
+    if (!$post || $post->post_type !== 'bcl_request') {
+        return bcl_no_cache_response(array("message" => "Branding request not found"), 404);
+    }
+    $status = $request->get_param('status');
+    if (!in_array($status, array('pending', 'processing', 'clientResponse', 'adminResponse', 'done', 'cancelled'), true)) {
+        return bcl_no_cache_response(array("message" => "Invalid status"), 400);
     }
 
-    $response = new WP_REST_Response($requests, 200);
-    $response->set_headers(['Cache-Control' => 'must-revalidate, no-cache, no-store, private']);
-    return $response;
+    update_field('status', $status, $post->ID);
+    wp_update_post(array('ID' => $post->ID));
+    return bcl_no_cache_response(bcl_admin_branding_request_format(get_post($post->ID)));
 }
 
 function bcl_getpage(WP_REST_Request $request)
@@ -2473,7 +2588,15 @@ add_action('rest_api_init', function () {
         'methods' => 'GET',
         'callback' => 'bcl_admin_branding_queue',
         'permission_callback' => function () {
-            return current_user_can('read');
+            return current_user_can('manage_options');
+        },
+    ));
+
+    register_rest_route('bcl/v1', '/admin/branding-queue/(?P<id>\d+)', array(
+        'methods' => array('PATCH', 'PUT'),
+        'callback' => 'bcl_admin_branding_queue_update',
+        'permission_callback' => function () {
+            return current_user_can('manage_options');
         },
     ));
 
@@ -2505,6 +2628,14 @@ add_action('rest_api_init', function () {
         'methods' => 'POST',
         'callback' => 'bcl_resetpassword',
         'permission_callback' => '__return_true'
+    ));
+
+    register_rest_route('bcl/v1', '/changepassword', array(
+        'methods' => 'POST',
+        'callback' => 'bcl_changepassword',
+        'permission_callback' => function () {
+            return current_user_can('read');
+        },
     ));
 
     register_rest_route('bcl/v1', '/page', array(
