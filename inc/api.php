@@ -1888,7 +1888,7 @@ function bcl_branding_request(WP_REST_Request $request)
                 $fields = get_fields($post->ID);
                 $requests[] = array(
                     "id"              => $post->ID,
-                    "title"           => $post->post_title,
+                    "title"           => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
                     "status"          => $fields['status'] ?? '',
                     "content_item_id" => $fields['content_item_id'] ?? null,
                     "notes"           => $fields['notes'] ?? '',
@@ -2047,7 +2047,7 @@ function bcl_branding_request_format(WP_Post $post): array
     $fields = get_fields($post->ID);
     return array(
         "id"              => $post->ID,
-        "title"           => $post->post_title,
+        "title"           => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
         "status"          => $fields['status'] ?? '',
         "content_item_id" => $fields['content_item_id'] ?? null,
         "notes"           => $fields['notes'] ?? '',
@@ -2372,7 +2372,7 @@ function bcl_admin_branding_request_format(WP_Post $post): array
 
     return array(
         "id"              => $post->ID,
-        "title"           => $post->post_title,
+        "title"           => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
         "status"          => $fields['status'] ?? '',
         "content_item_id" => $item ? $item->ID : 0,
         "asset_name"      => $item ? html_entity_decode($item->post_title, ENT_QUOTES, 'UTF-8') : '',
